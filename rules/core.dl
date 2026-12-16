@@ -1,0 +1,25 @@
+# req2plantuml core rule pack. Base facts come from src/facts.rs:
+#   participant(P, Kind, Repo)  msg(R, From, To, Kind, Label)  seq(R, N)
+#   block(B, Kind, Parent)  branch(E, B)  inside(X, Container)
+#   note(R, P, Text)  constraint(C, P, R)  word(R, W)  payload(R, X)  doc(D, Rev)
+# R, B, E are document-qualified IDs such as vg360_ppe_alert#R5.3.
+
+constrained(C, P) :- constraint(C, P, _).
+
+# A sent something to B (a request a reply can answer)
+requested(A, B) :- msg(_, A, B, "call", _).
+requested(A, B) :- msg(_, A, B, "async", _).
+
+# writes into a component declared read-only (calls and async pushes, not replies)
+read_only: violation(read_only, R) :- msg(R, F, P, K, _), constrained(read_only, P), F \= P, K \= "reply".
+
+# a reply nobody asked for
+orphan_reply: violation(orphan_reply, R) :- msg(R, B, A, "reply", _), !requested(A, B).
+
+# an If with no Otherwise / error path
+has_else(B) :- branch(_, B).
+no_else: warning(no_else, B) :- block(B, "alt", _), !has_else(B).
+
+# the same sender, receiver and payload drawn as different arrow kinds
+# ("publishes gas alert" in one diagram, "sends gas alert" in another)
+kind_clash: warning(kind_clash, R1) :- msg(R1, F, T, K1, _), payload(R1, X), msg(R2, F, T, K2, _), payload(R2, X), K1 \= K2.

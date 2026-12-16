@@ -1,0 +1,24 @@
+title: VG360 — Fire & Gas / ESD read-only path over Modbus
+R1. Constraint on F&G panel: read-only; VG360 never writes to F&G or ESD.
+R2. Repeat every poll interval:
+R2.1  Bridge reads gas level and detector status from the F&G panel.
+R2.2  If panel does not answer within timeout:
+R2.2.1    Bridge publishes panel-offline event to rumqttd.
+R2.3  Otherwise:
+R2.3.1    Bridge publishes gas reading to the broker.
+End.
+End.
+R3. Broker pushes gas reading to iogp-runtime.
+R4. In parallel:
+R4.1  Rules correlates gas alarm with camera zone from the digital twin.
+R5. Meanwhile:
+R5.1  Cascade checks the zone camera for smoke and flame.
+End.
+R6. If gas alarm and visual confirmation agree:
+R6.1  Rules publishes high-severity alert to the broker.
+R6.2  Rules sends incident record to Vesdb.
+R7. Otherwise:
+R7.1  Rules publishes advisory alert to the broker.
+End.
+R8. Broker notifies alert to HSE Operator.
+R9. Note on rumqttd: post-quantum TLS on every link.

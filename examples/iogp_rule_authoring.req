@@ -1,0 +1,15 @@
+title: IOGP rule authoring — controlled English to running rule
+R1. HSE Operator writes a Life-Saving Rule in controlled English to iogp-editor.
+R2. Editor sends the rule text to ape-rs.
+R3. Ape parses the sentence into a DRS on Scryer.
+R4. If the sentence is valid ACE:
+R4.1  Ape returns FOL formula to the editor.
+R4.2  Editor sends compiled rule to iogp-runtime.
+R4.3  Rules validates rule against the site digital twin.
+R4.4  Rules acknowledges rule version to the editor.
+R4.5  Editor sends rule version event to Vesdb.
+R5. Otherwise:
+R5.1  Ape returns parse errors with suggestions to the editor.
+R5.2  Editor returns highlighted errors to HSE Operator.
+End.
+R6. Note on Editor, Rules: rule goes live only after a human sign-off.

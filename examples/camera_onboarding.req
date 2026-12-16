@@ -1,0 +1,17 @@
+title: Camera onboarding — ONVIF discovery, guard, digital twin
+R1. HSE Operator requests camera discovery from the onvif client.
+R2. Camera returns device profiles and stream URIs to the operator.
+R3. For each discovered camera:
+R3.1  Operator sends camera placement to the digital twin.
+R3.2  Twin sends zone and alert config to iogp-runtime.
+R3.3  Camera streams reference frame to camera_guard.
+R3.4  Guard stores the reference frame and AprilTag scale.
+End.
+R4. Repeat every 5 minutes:
+R4.1  Camera streams current frame to camera guard.
+R4.2  If camera moved or blocked:
+R4.2.1    Guard publishes tamper alert to the broker.
+R4.2.2    Guard sends tamper event to Vesdb.
+End.
+End.
+R5. Note on Twin: new cameras start from the site-average activity baseline.

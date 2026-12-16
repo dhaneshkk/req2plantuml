@@ -1,0 +1,12 @@
+# VisionGuard360 rule pack (standing decisions, Dec 2026).
+
+# VG360 only reads Fire & Gas and ESD panels, never writes: holds on every
+# diagram whether or not the document repeats it.
+constraint(read_only, "Panel", "vg360.dl").
+
+# every alert published on the broker must have evidence sent to the ledger
+# in the same block or branch
+alerts(R) :- msg(R, _, "Broker", "async", _), word(R, "alert").
+sealed(X) :- inside(Y, X), msg(Y, _, "Ledger", _, _).
+unsealed_alert: violation(unsealed_alert, R) :- alerts(R), inside(R, X), !sealed(X).
+

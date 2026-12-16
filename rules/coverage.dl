@@ -1,0 +1,5 @@
+# Coverage pack: only meaningful when linting the whole set of documents.
+used(P) :- msg(_, P, _, _, _).
+used(P) :- msg(_, _, P, _, _).
+used(P) :- note(_, P, _).
+unused: warning(unused, P) :- participant(P, _, _), !used(P).

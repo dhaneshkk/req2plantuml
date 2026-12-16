@@ -1,0 +1,51 @@
+# kind<TAB>requirement line   (hand-labelled; extend with your own requirement docs)
+async	R1. Camera streams gray frame to tamserve-boxes.
+self	R2. Detector runs YOLOX-Nano on the gray frame.
+reply	R3. Detector returns person boxes to the cascade.
+self	R4. Cascade fuses boxes with the colour frame.
+loop	R5. For each person box:
+call	R5.1 Cascade sends hazard candidate to iogp-runtime.
+self	R5.2 Rules evaluates the Aramco rule pack.
+alt	R5.3 If rule fires and dedup window is clear:
+async	R5.3.1 Rules publishes alert to the MQTT broker.
+call	R5.3.2 Cascade sends 2 s evidence clip to Vesdb.
+reply	R5.3.3 Ledger returns sealed receipt to the cascade.
+async	R5.3.4 Broker notifies alert to HSE Operator.
+else	R5.4 Otherwise if pattern count is below threshold:
+else	R5.5 Otherwise:
+end	End.
+note	R6. Note on Detector, Cascade: glass-to-glass under 1 s.
+note	R7. Note on Vesdb: evidence kept 2 months.
+opt	R8. Optionally operator requests evidence pack:
+call	R8.1 HSE Operator requests evidence pack from Vesdb.
+reply	R8.2 Ledger returns signed evidence pack to the operator.
+loop	R9. Repeat every poll interval:
+call	R9.1 Bridge reads gas level from the F&G panel.
+alt	R9.2 If panel does not answer within timeout:
+async	R9.2.1 Bridge publishes panel-offline event to rumqttd.
+par	R10. In parallel:
+else	R11. Meanwhile:
+call	R11.1 Rules correlates gas alarm with camera zone from the digital twin.
+call	R12. HSE Operator writes a rule in controlled English to iogp-editor.
+call	R13. Editor sends the rule text to ape-rs.
+self	R14. Ape parses the sentence into a DRS on Scryer.
+alt	R15. When the sentence is valid ACE:
+reply	R15.1 Ape returns FOL formula to the editor.
+reply	R15.2 Rules acknowledges rule version to the editor.
+call	R16. Twin sends zone and alert config to iogp-runtime.
+self	R17. Guard stores the reference frame and AprilTag scale.
+loop	R18. While the camera is online:
+alt	R18.1 In case the camera moved or blocked:
+async	R18.1.1 Guard publishes tamper alert to the broker.
+call	R19. zvec indexes the clip embedding into NeuG site graph.
+opt	R20. If enabled:
+par	R21. Simultaneously:
+loop	R22. Up to 3 times:
+self	R23. Vesdb verifies the Merkle receipt.
+# phrasings the deterministic parser is expected to miss (kept to keep MCC honest)
+reply	R24. Detector sends back boxes to the cascade.
+async	R25. Cascade asynchronously sends event to the broker.
+reply	R26. HSE Operator gets a reply from Vesdb.
+note	R27. Note: Vesdb retains evidence for 2 months.
+else	R28. Else, if the camera is offline:
+loop	R29. Poll the F&G panel every 2 s:

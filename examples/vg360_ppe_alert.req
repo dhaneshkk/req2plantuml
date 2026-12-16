@@ -1,0 +1,26 @@
+title: VG360 — PPE detection to sealed evidence (edge, CPU only)
+# Decisions from the detection-to-root-cause flow spec v0.1
+R1. Camera streams gray frame and matching colour frame to tamserve-boxes.
+R2. Detector runs YOLOX-Nano on the gray frame.
+R3. Detector returns person boxes to the cascade.
+R4. Cascade fuses boxes with the colour frame and routes PPE through Kleene logic.
+R5. For each person box:
+R5.1  Cascade sends hazard candidate to iogp-runtime.
+R5.2  Rules evaluates the Aramco rule pack.
+R5.3  If rule fires and dedup window is clear:
+R5.3.1    Rules publishes alert to the MQTT broker.
+R5.3.2    Cascade sends 2 s evidence clip to Vesdb.
+R5.3.3    Ledger returns sealed receipt to the cascade.
+R5.3.4    Broker notifies alert with receipt to HSE Operator.
+R5.4  Otherwise if pattern count is below threshold:
+R5.4.1    Rules increments the pattern counter.
+R5.5  Otherwise:
+R5.5.1    Cascade drops the candidate.
+End.
+End.
+R6. Note on Detector, Cascade: glass-to-glass under 1 s; detector target under 2 ms on CPU.
+R7. Note on Vesdb: evidence kept 2 months; only the operator exports clips.
+R8. Optionally operator requests evidence pack:
+R8.1  HSE Operator requests evidence pack from Vesdb.
+R8.2  Ledger returns signed evidence pack to the operator.
+End.
