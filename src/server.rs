@@ -68,7 +68,7 @@ fn convert_request(text: &str, reg: &Registry, extra: &mut Value) -> Result<Stri
         let mut rd = crate::reader::Reader::new(backend, reg, thr);
         let rep = crate::reader::read_source(text, reg, &mut rd);
         extra["needs_human"] = json!(rep.human.iter().map(|(i, w)| json!({"id": i, "why": w})).collect::<Vec<_>>());
-        extra["proposed"] = json!(rep.proposals.iter().map(|p| json!({"id": p.req, "constraint": p.constraint, "participant": p.participant, "conf": p.score})).collect::<Vec<_>>());
+        extra["proposed"] = json!(rep.proposals.iter().map(|p| json!({"id": p.req, "constraint": p.constraint, "participant": p.participant, "conf": (p.score as f64 * 1000.0).round() / 1000.0})).collect::<Vec<_>>());
         if !rep.human.is_empty() {
             return Err(rep.human.iter().map(|(i, w)| format!("{i}: NEEDS HUMAN — {w}")).collect());
         }
