@@ -143,3 +143,121 @@ example : tags (emit (.seq .line (.block (.seq .line (.seq .line .line))))) = 5 
 
 #print axioms emit_balanced
 #print axioms emit_traced
+
+/-! ## Facts round-trip (src/facts.rs)
+
+  `spec_facts` emits exactly one `seq` fact per tagged line: messages,
+  notes, block openers and else headers, the same constructs `emit` tags. -/
+
+def seqFacts : Doc → Nat
+  | .empty   => 0
+  | .line    => 1
+  | .block b => 1 + seqFacts b
+  | .seq a b => seqFacts a + seqFacts b
+
+theorem facts_roundtrip (d : Doc) : seqFacts d = lines d := by
+  induction d with
+  | empty => rfl
+  | line => rfl
+  | block b ih => simp only [seqFacts, lines, ih]
+  | seq a b iha ihb => simp only [seqFacts, lines, iha, ihb]
+
+/-! ## Second reader (src/reader.rs)
+
+  * `readRel`  ↔ `Reader::read` for one relation: both ends must link
+                 through the registry table, and to different participants.
+  * `merge`    ↔ `merge`, with negated/hedged rejections blocking. -/
+
+inductive K where
+  | call | reply | async | self
+  deriving DecidableEq, Repr
+
+structure Arrow where
+  f : Nat
+  t : Nat
+  k : K
+  deriving DecidableEq, Repr
+
+inductive Reading where
+  | msg : Arrow → Reading
+  | rejected : Bool → Reading   -- true: negated or hedged (blocking)
+  | none : Reading
+
+inductive Merged where
+  | accept : Arrow → Bool → Merged   -- Bool: kind supplied by the reader
+  | human : Merged
+  deriving DecidableEq
+
+def readRel (ls lo : Option Nat) (k : K) : Reading :=
+  match ls, lo with
+  | some s, some o => if s = o then .rejected false else .msg ⟨s, o, k⟩
+  | _, _ => .rejected false
+
+/-- Theorem 3: no arrow without both ends linked to distinct registry entries. -/
+theorem linked_or_rejected (ls lo : Option Nat) (k : K) (q : Arrow)
+    (h : readRel ls lo k = .msg q) : ∃ s o, ls = some s ∧ lo = some o ∧ s ≠ o := by
+  match ls, lo, h with
+  | some s, some o, h =>
+    refine ⟨s, o, rfl, rfl, ?_⟩
+    intro hso
+    subst hso
+    simp [readRel] at h
+  | none, _, h => cases h
+  | some _, none, h => cases h
+
+/-- `rule` = the rule parser's arrow and whether its kind came from an explicit verb. -/
+def merge : Option (Arrow × Bool) → Reading → Merged
+  | _, .rejected true => .human
+  | some (r, _), .rejected false => .accept r false
+  | some (r, _), .none => .accept r false
+  | some (r, e), .msg q =>
+      if r.f = q.f ∧ r.t = q.t then
+        if r.k = q.k then .accept r false
+        else if e = false ∧ r.k = K.call then .accept q true
+        else .human
+      else .human
+  | none, .msg q => .accept q true
+  | none, .rejected false => .human
+  | none, .none => .human
+
+/-- Theorem 4: a negated or hedged line is never drawn. -/
+theorem blocked_never_drawn (x : Option (Arrow × Bool)) : merge x (.rejected true) = .human := by
+  match x with
+  | none => rfl
+  | some (r, e) => rfl
+
+/-- Theorem 5: readers that disagree on sender or receiver never draw. -/
+theorem disputed_not_emitted (r q : Arrow) (e : Bool) (h : ¬ (r.f = q.f ∧ r.t = q.t)) :
+    merge (some (r, e)) (.msg q) = .human := by
+  simp only [merge, if_neg h]
+
+/-- Theorem 6: the reader cannot overrule a kind the rule parser read from an explicit verb. -/
+theorem explicit_kind_kept (r q : Arrow) (hk : r.k ≠ q.k) :
+    merge (some (r, true)) (.msg q) = .human := by
+  by_cases hft : r.f = q.f ∧ r.t = q.t
+  · simp [merge, if_pos hft, hk]
+  · simp only [merge, if_neg hft]
+
+/-- Theorem 7: whatever is accepted has the sender and receiver of some reader. -/
+theorem accepted_from_a_reader (r q a : Arrow) (e v : Bool)
+    (h : merge (some (r, e)) (.msg q) = .accept a v) : a.f = r.f ∧ a.t = r.t := by
+  by_cases hft : r.f = q.f ∧ r.t = q.t
+  · by_cases hk : r.k = q.k
+    · simp only [merge, if_pos hft, if_pos hk, Merged.accept.injEq] at h
+      obtain ⟨rfl, -⟩ := h
+      exact ⟨rfl, rfl⟩
+    · by_cases hc : e = false ∧ r.k = K.call
+      · simp only [merge, if_pos hft, if_neg hk, if_pos hc, Merged.accept.injEq] at h
+        obtain ⟨rfl, -⟩ := h
+        exact ⟨hft.1.symm, hft.2.symm⟩
+      · simp only [merge, if_pos hft, if_neg hk, if_neg hc] at h
+        cases h
+  · simp only [merge, if_neg hft] at h
+    cases h
+
+#print axioms facts_roundtrip
+#print axioms linked_or_rejected
+#print axioms blocked_never_drawn
+#print axioms disputed_not_emitted
+#print axioms explicit_kind_kept
+#print axioms accepted_from_a_reader
