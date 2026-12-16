@@ -8,6 +8,8 @@ pub mod cli_lint;
 pub mod reader;
 #[cfg(feature = "reader")]
 pub mod constraints;
+#[cfg(feature = "gliner")]
+pub mod gliner_backend;
 pub mod mcc;
 pub mod parse;
 pub mod registry;

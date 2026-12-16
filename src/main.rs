@@ -14,6 +14,11 @@ USAGE:
   req2plantuml lint    <files.req...> [--why] [--coverage] [--no-vg360] [--rules FILE] [--fail-on violation|warning]
   req2plantuml why     <file.req> <req-id>                                    facts + findings that depend on one requirement
   req2plantuml watch   <files.req...> [--interval ms]                         re-lint on save, scoped retraction
+  (--features reader; gliner for the real model)
+  --reader fixture:FILE | gliner[:MODEL_DIR]  [--reader-threshold 0.5]       on convert, lint, eval
+  req2plantuml eval    <gold_spans.tsv> --spans [--reader SPEC]                span-level MCC (lemmalog gold format)
+  req2plantuml constraints list <files.req...> --reader SPEC                  reader-proposed constraints
+  req2plantuml constraints approve <file.req> <req-id> --participant P [--constraint read_only] [--by NAME]
 ";
 
 fn flag(args: &[String], name: &str) -> Option<String> {
@@ -38,6 +43,20 @@ fn run(args: Vec<String>) -> Result<(), String> {
         }
     };
     match cmd {
+        #[cfg(feature = "reader")]
+        "convert" if flag(&args, "--reader").is_some() => {
+            let src = read(&pos(2)?)?;
+            let mut rd = req2plantuml::constraints::reader_from_args(&args, &reg)?.unwrap();
+            let (out, rep) = req2plantuml::reader::convert_with_reader(&src, &reg, &mut rd);
+            for p in &rep.proposals {
+                eprintln!("PROPOSED  {} on {} from {} (conf {:.2})", p.constraint, p.participant, p.req, p.score);
+            }
+            let p = out.map_err(|e| format!("REJECTED\n- {}", e.join("\n- ")))?;
+            if !rep.overrides.is_empty() {
+                eprintln!("{} arrow(s) read by the second reader (marked via=gliner)", rep.overrides.len());
+            }
+            write_out(&p)
+        }
         "convert" => {
             let src = read(&pos(2)?)?;
             let p = convert(&src, &reg).map_err(|e| format!("REJECTED\n- {}", e.join("\n- ")))?;
@@ -51,8 +70,31 @@ fn run(args: Vec<String>) -> Result<(), String> {
             if g.is_empty() { println!("OK: balanced, all {} requirement IDs traced once, closed world", spec.ids.len()); Ok(()) }
             else { Err(format!("GATE FAILED\n- {}", g.join("\n- "))) }
         }
+        #[cfg(feature = "reader")]
+        "eval" if args.iter().any(|a| a == "--spans") => {
+            let gold = lemmalog::extract::eval::Gold::parse(&read(&pos(2)?)?)?;
+            let reader = req2plantuml::constraints::reader_from_args(&args, &reg)?;
+            let label = flag(&args, "--reader").unwrap_or_else(|| "none (rule parser only)".into());
+            let mut x = req2plantuml::reader::LineExtractor { reg: &reg, reader };
+            let c = lemmalog::extract::eval::score(&mut x, &gold);
+            println!("span-level, reader: {label}");
+            println!("episodes {}  tp {}  tn {}  fp {} (spurious {})  fn {}", gold.episodes.len(), c.tp, c.tn, c.fp, c.spurious, c.fn_);
+            println!("MCC {:.4}   labelled MCC {:.4}   precision {:.3}   recall {:.3}", c.mcc(), c.labelled_mcc(), c.precision(), c.recall());
+            for m in &c.misses { println!("MISS {m:?}"); }
+            Ok(())
+        }
         "eval" => {
-            let r = mcc::evaluate(&read(&pos(2)?)?, &reg)?;
+            let gold = read(&pos(2)?)?;
+            #[cfg(feature = "reader")]
+            let r = match req2plantuml::constraints::reader_from_args(&args, &reg)? {
+                Some(mut rd) => {
+                    println!("with second reader: {}", flag(&args, "--reader").unwrap_or_default());
+                    mcc::evaluate_with(&gold, &mut |b| req2plantuml::reader::classify_with(b, &reg, &mut rd))?
+                }
+                None => mcc::evaluate(&gold, &reg)?,
+            };
+            #[cfg(not(feature = "reader"))]
+            let r = mcc::evaluate(&gold, &reg)?;
             println!("n = {}   multiclass MCC (R_K) = {:.4}", r.n, r.mcc);
             println!("{:<6} {:>7} {:>8}", "class", "support", "MCC");
             for (k, s, m) in &r.per_class {
@@ -71,6 +113,10 @@ fn run(args: Vec<String>) -> Result<(), String> {
         "why" => req2plantuml::cli_lint::why(&args, &reg),
         #[cfg(feature = "lemmalog")]
         "watch" => req2plantuml::cli_lint::watch(&args, &reg),
+        #[cfg(feature = "reader")]
+        "constraints" => req2plantuml::constraints::cli(&args, &reg),
+        #[cfg(not(feature = "reader"))]
+        "constraints" => Err("rebuild with `--features reader`".into()),
         #[cfg(not(feature = "lemmalog"))]
         "lint" | "why" | "watch" => Err("rebuild with `cargo build --release --features lemmalog`".into()),
         "registry" => { print!("{}", grammar_card(&reg)); Ok(()) }

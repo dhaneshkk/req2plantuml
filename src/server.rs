@@ -26,7 +26,9 @@ pub fn handle_chat(body: &Value, reg: &Registry) -> Value {
             _ => None,
         })
         .unwrap_or_default();
-    let (content, finish, ok) = match crate::convert(&user, reg) {
+    let mut extra = json!({});
+    let converted = convert_request(&user, reg, &mut extra);
+    let (content, finish, ok) = match converted {
         Ok(p) => (p, "stop", true),
         Err(e) => (
             format!("REJECTED\n- {}\n\n{}", e.join("\n- "), crate::grammar_card(reg)),
@@ -46,8 +48,54 @@ pub fn handle_chat(body: &Value, reg: &Registry) -> Value {
             "finish_reason": finish
         }],
         "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
-        "req2plantuml": {"accepted": ok}
+        "req2plantuml": {"accepted": ok, "lint": extra["lint"].clone(), "needs_human": extra["needs_human"].clone(), "proposed_constraints": extra["proposed"].clone()}
     })
+}
+
+/// Convert one request. With feature `reader` and REQ2PLANTUML_READER set
+/// (fixture:FILE | gliner[:DIR]) the second reader runs; with `lemmalog`
+/// the accepted diagram is linted with the core + VG360 packs.
+#[allow(unused_variables)]
+fn convert_request(text: &str, reg: &Registry, extra: &mut Value) -> Result<String, Vec<String>> {
+    #[allow(unused_mut)]
+    let mut source = text.to_string();
+    #[allow(unused_mut, unused_assignments)]
+    let mut overrides: Vec<(String, String, String, &'static str, u32)> = Vec::new();
+    #[cfg(feature = "reader")]
+    if let Ok(spec) = std::env::var("REQ2PLANTUML_READER") {
+        let thr = std::env::var("REQ2PLANTUML_READER_THRESHOLD").ok().and_then(|x| x.parse().ok()).unwrap_or(0.5);
+        let backend = crate::constraints::backend(&spec).map_err(|e| vec![e])?;
+        let mut rd = crate::reader::Reader::new(backend, reg, thr);
+        let rep = crate::reader::read_source(text, reg, &mut rd);
+        extra["needs_human"] = json!(rep.human.iter().map(|(i, w)| json!({"id": i, "why": w})).collect::<Vec<_>>());
+        extra["proposed"] = json!(rep.proposals.iter().map(|p| json!({"id": p.req, "constraint": p.constraint, "participant": p.participant, "conf": p.score})).collect::<Vec<_>>());
+        if !rep.human.is_empty() {
+            return Err(rep.human.iter().map(|(i, w)| format!("{i}: NEEDS HUMAN — {w}")).collect());
+        }
+        source = rep.source;
+        overrides = rep.overrides;
+    }
+    #[allow(unused_mut)]
+    let mut spec = crate::parse::parse(&source, reg).map_err(|e| e.iter().map(|x| x.to_string()).collect::<Vec<_>>())?;
+    #[cfg(feature = "reader")]
+    crate::reader::apply_overrides(&mut spec, &overrides);
+    let _ = &overrides;
+    let puml = crate::emit::emit(&spec, reg);
+    let g = crate::emit::gate(&puml, &spec);
+    if !g.is_empty() {
+        return Err(g);
+    }
+    #[cfg(feature = "lemmalog")]
+    {
+        let mut st = crate::lint::Store::new(reg, &[crate::lint::CORE, crate::lint::VG360]).map_err(|e| vec![e])?;
+        st.set_doc("request", crate::facts::spec_facts("request", text, &spec));
+        extra["lint"] = json!(st
+            .findings()
+            .iter()
+            .map(|f| json!({"severity": f.severity, "kind": f.kind, "subject": f.subject, "conf": f.conf_milli as f64 / 1000.0}))
+            .collect::<Vec<_>>());
+    }
+    Ok(puml)
 }
 
 fn respond(mut s: &TcpStream, code: &str, v: &Value) {
@@ -123,5 +171,10 @@ mod tests {
         assert!(ok["choices"][0]["message"]["content"].as_str().unwrap().starts_with("@startuml"));
         let bad = handle_chat(&json!({"messages":[{"role":"user","content":"R1. Kafka sends x to Redis."}]}), &reg);
         assert_eq!(bad["req2plantuml"]["accepted"], false);
+        #[cfg(feature = "lemmalog")]
+        {
+            let l = handle_chat(&json!({"messages":[{"role":"user","content":"R1. Detector returns boxes to Cascade."}]}), &reg);
+            assert_eq!(l["req2plantuml"]["lint"][0]["kind"], "orphan_reply");
+        }
     }
 }

@@ -1,0 +1,62 @@
+# Span-level gold for req2plantuml, in lemmalog's extraction gold format
+# (benchmarks/extraction_gold.tsv): one episode per requirement line.
+#   +  sender  kind  receiver   must be drawn      -  ...  must NOT be drawn
+# Entity ids are registry ids. SEED SET (24 lines, written by Claude from the
+# examples): replace/extend with >=150 labelled lines from real VG360 documents
+# before setting the reader threshold.
+ep	s01		R1. Camera streams gray frame and matching colour frame to tamserve-boxes.
++	Camera	async	Detector
+-	Detector	async	Camera
+ep	s02		R3. Detector returns person boxes to the cascade.
++	Detector	reply	Cascade
+ep	s03		R5.1 Cascade sends hazard candidate to iogp-runtime.
++	Cascade	call	Rules
+ep	s04		R5.3.1 Rules publishes alert to the MQTT broker.
++	Rules	async	Broker
+ep	s05		R5.3.2 Cascade sends 2 s evidence clip to Vesdb.
++	Cascade	call	Ledger
+ep	s06		R5.3.3 Ledger returns sealed receipt to the cascade.
++	Ledger	reply	Cascade
+-	Cascade	reply	Ledger
+ep	s07		R8.1 HSE Operator requests evidence pack from Vesdb.
++	Operator	call	Ledger
+-	Ledger	call	Operator
+ep	s08		R2.1 Bridge reads gas level and detector status from the F&G panel.
++	Panel	call	Bridge
+-	Bridge	call	Panel
+ep	s09		R3. Broker pushes gas reading to iogp-runtime.
++	Broker	async	Rules
+ep	s10		R4.1 Rules correlates gas alarm with camera zone from the digital twin.
++	Rules	call	Twin
+ep	s11		R6.2 Rules sends incident record to Vesdb.
++	Rules	call	Ledger
+ep	s12		R8. Broker notifies alert to HSE Operator.
++	Broker	async	Operator
+ep	s13		R1. HSE Operator writes a Life-Saving Rule in controlled English to iogp-editor.
++	Operator	call	Editor
+ep	s14		R4.1 Ape returns FOL formula to the editor.
++	Ape	reply	Editor
+ep	s15		R4.4 Rules acknowledges rule version to the editor.
++	Rules	reply	Editor
+ep	s16		R2. Camera returns device profiles and stream URIs to the operator.
++	Camera	reply	Operator
+ep	s17		R3.2 Twin sends zone and alert config to iogp-runtime.
++	Twin	call	Rules
+ep	s18		R4.2.1 Guard publishes tamper alert to the broker.
++	Guard	async	Broker
+# hard lines (paraphrases, negation)
+ep	h01		R24. Detector sends back boxes to the cascade.
++	Detector	reply	Cascade
+-	Detector	call	Cascade
+ep	h02		R25. Cascade asynchronously sends event to the broker.
++	Cascade	async	Broker
+-	Cascade	call	Broker
+ep	h03		R26. HSE Operator gets a reply from Vesdb.
++	Ledger	reply	Operator
+-	Ledger	call	Operator
+ep	h04		R6. Bridge never writes to the F&G panel.
+-	Bridge	call	Panel
+ep	h05		R7. Kafka sends order to Redis.
+-	Kafka	call	Redis
+ep	h06		R8. Cascade might send the clip to Vesdb.
+-	Cascade	call	Ledger

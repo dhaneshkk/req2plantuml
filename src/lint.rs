@@ -126,6 +126,19 @@ impl Store {
         out
     }
 
+    /// Reader-proposed constraints awaiting approval: (constraint, participant, req, conf).
+    pub fn proposed(&self) -> Vec<(String, String, String, f64)> {
+        self.engine
+            .relation_keys("proposed_constraint")
+            .into_iter()
+            .map(|k| {
+                let d: Vec<String> = k.iter().map(|v| self.engine.interner.display(v)).collect();
+                let conf = self.engine.fact("proposed_constraint", &k).map(|f| f.ann.conf).unwrap_or(0.0);
+                (d[0].clone(), d[1].clone(), d[2].clone(), conf)
+            })
+            .collect()
+    }
+
     pub fn why(&mut self, f: &Finding) -> String {
         let a = [self.engine.sym(&f.kind), self.engine.sym(&f.subject)];
         self.engine.why(&f.severity, &a)

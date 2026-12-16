@@ -36,6 +36,11 @@ pub fn mcc_binary(tp: f64, tn: f64, fp: f64, fn_: f64) -> f64 {
 }
 
 pub fn evaluate(gold: &str, reg: &Registry) -> Result<Report, String> {
+    evaluate_with(gold, &mut |body| classify(body, reg))
+}
+
+/// Same report with any line classifier (e.g. rule parser + second reader).
+pub fn evaluate_with(gold: &str, predict: &mut dyn FnMut(&str) -> Result<Kind, String>) -> Result<Report, String> {
     // class index K = Kind::ALL.len() is reserved for "parse error"
     let k = Kind::ALL.len() + 1;
     let idx = |kd: Kind| Kind::ALL.iter().position(|x| *x == kd).unwrap();
@@ -49,7 +54,7 @@ pub fn evaluate(gold: &str, reg: &Registry) -> Result<Report, String> {
         let (g, text) = line.split_once('\t').ok_or(format!("gold line {}: need kind<TAB>text", n + 1))?;
         let gk = Kind::from_name(g.trim()).ok_or(format!("gold line {}: unknown kind {g}", n + 1))?;
         let (_, body) = split_id(text.trim());
-        let (pi, pname) = match classify(body, reg) {
+        let (pi, pname) = match predict(body) {
             Ok(pk) => (idx(pk), pk.name().to_string()),
             Err(_) => (k - 1, "error".to_string()),
         };

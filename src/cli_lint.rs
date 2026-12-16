@@ -7,7 +7,7 @@ use crate::registry::Registry;
 use std::collections::BTreeSet;
 
 /// Flags that take a value (so their value is not taken as a file).
-const VALUED: &[&str] = &["--fail-on", "--rules", "--registry", "-o", "--addr", "--approved", "--interval"];
+pub const VALUED: &[&str] = &["--fail-on", "--rules", "--registry", "-o", "--addr", "--approved", "--interval", "--reader", "--reader-threshold", "--participant", "--constraint", "--by", "--endpoint", "--model"];
 
 pub fn positionals(args: &[String], from: usize) -> Vec<String> {
     let mut out = Vec::new();
@@ -46,18 +46,32 @@ pub fn build(args: &[String], reg: &Registry, files: &[String]) -> Result<Store,
     packs.extend(extra.iter().map(String::as_str));
     let mut st = Store::new(reg, &packs)?;
     for f in files {
-        load(&mut st, reg, f)?;
+        load(&mut st, reg, f, args)?;
     }
     #[cfg(feature = "reader")]
     crate::constraints::load_approved(&mut st, args)?;
     Ok(st)
 }
 
-pub fn load(st: &mut Store, reg: &Registry, path: &str) -> Result<(usize, usize), String> {
+/// Parse one file (with the second reader when `--reader` is given) and
+/// (re)load its facts. Returns (declared, retracted).
+pub fn load(st: &mut Store, reg: &Registry, path: &str, args: &[String]) -> Result<(usize, usize), String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
-    let spec = parse(&text, reg).map_err(|e| {
-        format!("{path}: REJECTED\n- {}", e.iter().map(|x| x.to_string()).collect::<Vec<_>>().join("\n- "))
-    })?;
+    let rejected = |e: Vec<String>| format!("{path}: REJECTED\n- {}", e.join("\n- "));
+    #[cfg(feature = "reader")]
+    if let Some(mut rd) = crate::constraints::reader_from_args(args, reg)? {
+        let rep = crate::reader::read_source(&text, reg, &mut rd);
+        if !rep.human.is_empty() {
+            return Err(rejected(rep.human.iter().map(|(i, w)| format!("{i}: NEEDS HUMAN — {w}")).collect()));
+        }
+        let mut spec = parse(&rep.source, reg).map_err(|e| rejected(e.iter().map(|x| x.to_string()).collect()))?;
+        crate::reader::apply_overrides(&mut spec, &rep.overrides);
+        let doc = doc_name(path);
+        st.set_doc(&format!("{doc}__proposals"), crate::constraints::proposal_facts(&doc, &rep.proposals));
+        return Ok(st.set_doc(&doc, spec_facts(path, &text, &spec)));
+    }
+    let _ = args;
+    let spec = parse(&text, reg).map_err(|e| rejected(e.iter().map(|x| x.to_string()).collect()))?;
     Ok(st.set_doc(&doc_name(path), spec_facts(path, &text, &spec)))
 }
 
@@ -78,6 +92,9 @@ pub fn lint(args: &[String], reg: &Registry) -> Result<(), String> {
                 print!("{}", st.why(f));
             }
         }
+    }
+    for (c, p, r, conf) in st.proposed() {
+        println!("PROPOSED  {c} on {p} from {r} (conf {conf:.2}) — no effect until `req2plantuml constraints approve`");
     }
     let v = fs.iter().filter(|f| f.severity == "violation").count();
     let w = fs.len() - v;
@@ -140,7 +157,7 @@ pub fn watch(args: &[String], reg: &Registry) -> Result<(), String> {
                 continue;
             }
             seen[i] = m;
-            match load(&mut st, reg, f) {
+            match load(&mut st, reg, f, args) {
                 Ok((added, gone)) => {
                     let now: BTreeSet<_> = st.findings().iter().map(key).collect();
                     println!("{f}: {added} fact(s) declared, {gone} retracted");

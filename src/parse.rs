@@ -206,6 +206,18 @@ pub fn classify(body: &str, reg: &Registry) -> Result<Kind, String> {
     }
 }
 
+/// Did the rule parser choose this message's arrow kind from an explicit
+/// verb (reply/async list), or fall back to `call` for lack of evidence?
+/// The reader may only overrule a fallback kind (see reader::merge).
+pub fn kind_is_explicit(body: &str, reg: &Registry) -> bool {
+    let t = body.trim().trim_end_matches('.');
+    let l = t.to_lowercase();
+    let m = reg.mentions(t);
+    let Some(first) = m.first() else { return false };
+    let verb = l[first.1..].split_whitespace().next().unwrap_or("");
+    REPLY_VERBS.contains(&verb) || ASYNC_VERBS.contains(&verb)
+}
+
 pub(crate) fn msg_from(id: String, body: &str, kind: Kind, reg: &Registry) -> Stmt {
     let t = body.trim().trim_end_matches('.');
     let l = t.to_lowercase();

@@ -1,0 +1,7 @@
+# Scripted reader output for examples/gold.tsv hard lines and the demo.
+# Replays what a reader would report; it measures the merge logic, not GLiNER.
+# rel	when	subject	subj label	relation	object	obj label	score
+rel	sends back	Detector	software component	sends back to	cascade	software component	0.91
+rel	asynchronously	Cascade	software component	publishes to	broker	software component	0.88
+rel	gets a reply	HSE Operator	person role	gets reply from	Vesdb	software component	0.86
+rel	never writes	Bridge	software component	writes to	F&G panel	device	0.90

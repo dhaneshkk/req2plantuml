@@ -1,0 +1,7 @@
+title: Second-reader demo — paraphrases the rule parser cannot type
+R1. Cascade sends frame to Detector.
+R2. Detector sends back boxes to the cascade.
+R3. Cascade asynchronously sends event to the broker.
+R4. HSE Operator requests evidence pack from Vesdb.
+R5. HSE Operator gets a reply from Vesdb.
+R6. Note on Bridge: Bridge never writes to the F&G panel.
