@@ -1,16 +1,18 @@
 # req2plantuml
 
-Turns controlled-English requirements into PlantUML sequence diagrams. Participants are limited to your own `dhaneshkk/*` repos, so a diagram can't include a service that doesn't exist. [lemmalog](https://github.com/dhaneshkk/lemmalog) is used in two optional ways:
+Turns controlled-English requirements into PlantUML sequence diagrams and renders them to SVG in-process with [plantuml-rs](https://github.com/bjornharrtell/plantuml-rs) (pure Rust: no Java, no Graphviz). Participants are limited to your own `dhaneshkk/*` repos, so a diagram can't include a service that doesn't exist. [lemmalog](https://github.com/dhaneshkk/lemmalog) is used in two optional ways:
 
 * **Lint (feature `lemmalog`):** requirements become Datalog facts with provenance, and rule packs find design errors with proof trees.
 * **Second reader (feature `reader`; feature `gliner` for the real model):** lemmalog's `RelationBackend`, `NegEx` and a `TableLinker` built from the registry read the paraphrases the rule parser can't.
 
 ```
-cargo build --release                                  # core: convert, check, eval, serve
+cargo build --release                                  # core + SVG rendering (plantuml-rs)
+cargo build --release --no-default-features            # core only (serde_json), no renderer
 cargo build --release --features reader                # + lint/why/watch + second reader (fixtures)
 cargo build --release --features gliner                # + real GLiNER (ONNX Runtime loaded at run time)
 
-req2plantuml convert examples/vg360_ppe_alert.req -o out/ppe.puml
+req2plantuml convert examples/vg360_ppe_alert.req -o out/ppe.puml --svg out/ppe.svg
+req2plantuml render  out/ppe.puml -o out/ppe.svg
 req2plantuml check   out/ppe.puml examples/vg360_ppe_alert.req
 req2plantuml lint    examples/*.req [--why] [--coverage] [--no-vg360] [--rules FILE] [--fail-on violation]
 req2plantuml why     examples/vg360_fire_gas.req R7.1
@@ -20,7 +22,7 @@ req2plantuml eval    examples/gold.tsv [--reader SPEC]                  # line-l
 req2plantuml eval    examples/gold_spans.tsv --spans [--reader SPEC]    # span-level MCC (lemmalog gold format)
 req2plantuml constraints list examples/reader_demo.req --reader fixture:examples/reader_fixture.tsv
 req2plantuml constraints approve examples/reader_demo.req R6 --participant Panel --by Dhanesh
-req2plantuml serve   --addr 0.0.0.0:8088                                # /v1/chat/completions (+ lint, needs_human, proposed_constraints)
+req2plantuml serve   --addr 0.0.0.0:8088                                # /v1/chat/completions (+ svg, lint, needs_human, proposed_constraints)
 ```
 
 `--reader` is either `fixture:FILE` (scripted backend for tests and CI) or `gliner[:MODEL_DIR]`. The model directory and ONNX Runtime are found as in lemmalog (`LEMMALOG_GLINER_DIR`, `ORT_DYLIB_PATH`, `~/.lemmalog`). `--reader-threshold` defaults to 0.5 until the first span-level MCC run on real documents.
@@ -45,7 +47,7 @@ A negated write such as "Bridge never writes to the F&G panel" becomes a **propo
 | `coverage.dl` (`--coverage`) | `unused`: a registry repo in no diagram |
 
 ## Gate and proofs
-Every output passes three checks: blocks are balanced, every requirement ID appears exactly once, and every arrow connects listed participants. `lean/Req2PlantUml.lean` (kernel only, v4.31.0) contains these theorems: `emit_balanced`, `emit_traced`, `facts_roundtrip`, `linked_or_rejected`, `blocked_never_drawn`, `disputed_not_emitted`, `explicit_kind_kept`, `accepted_from_a_reader`.
+Every output passes four checks: blocks are balanced, every requirement ID appears exactly once, every arrow connects listed participants, and plantuml-rs renders it. plantuml-core is used with `default-features = false`: sequence diagrams need no Graphviz layout, which keeps the EPL-2.0 `graphviz-pure` crate out and the build MIT-only. The server's reply also carries the SVG. `lean/Req2PlantUml.lean` (kernel only, v4.31.0) contains these theorems: `emit_balanced`, `emit_traced`, `facts_roundtrip`, `linked_or_rejected`, `blocked_never_drawn`, `disputed_not_emitted`, `explicit_kind_kept`, `accepted_from_a_reader`.
 
 ## lemmalog
 Pinned to lemmalog `3b60da8` (PR #21: `X \= "c"` holds against a not-yet-interned symbol; Lean v4.31.0). Bump the `rev` in `Cargo.toml` deliberately, with lemmalog's obligations check green.

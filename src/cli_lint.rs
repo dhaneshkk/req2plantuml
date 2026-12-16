@@ -7,7 +7,7 @@ use crate::registry::Registry;
 use std::collections::BTreeSet;
 
 /// Flags that take a value (so their value is not taken as a file).
-pub const VALUED: &[&str] = &["--fail-on", "--rules", "--registry", "-o", "--addr", "--approved", "--interval", "--reader", "--reader-threshold", "--participant", "--constraint", "--by", "--endpoint", "--model"];
+pub const VALUED: &[&str] = &["--fail-on", "--rules", "--registry", "-o", "--addr", "--approved", "--interval", "--reader", "--reader-threshold", "--participant", "--constraint", "--by", "--endpoint", "--model", "--svg"];
 
 pub fn positionals(args: &[String], from: usize) -> Vec<String> {
     let mut out = Vec::new();

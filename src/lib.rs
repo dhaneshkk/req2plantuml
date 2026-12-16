@@ -1,5 +1,7 @@
 pub mod emit;
 pub mod facts;
+#[cfg(feature = "render")]
+pub mod render;
 #[cfg(feature = "lemmalog")]
 pub mod lint;
 #[cfg(feature = "lemmalog")]

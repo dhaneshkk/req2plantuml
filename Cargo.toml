@@ -7,7 +7,7 @@ license = "MIT"
 repository = "https://github.com/dhaneshkk/req2plantuml"
 
 [features]
-default = []
+default = ["render"]
 # LLM-assisted drafting against any OpenAI-compatible /v1/chat/completions endpoint
 llm = ["dep:ureq"]
 # Requirements as lemmalog Datalog facts: lint, why, watch
@@ -15,6 +15,9 @@ lemmalog = ["dep:lemmalog"]
 # Second reader for message lines: lemmalog's NegEx + TableLinker over a RelationBackend.
 # Tests use lemmalog's FixtureBackend; no ONNX needed.
 reader = ["lemmalog"]
+# Render PlantUML to SVG in-process with plantuml-rs (pure Rust, no Java/Graphviz).
+# graphviz is off: sequence diagrams do not use it, and it keeps the build MIT-only.
+render = ["dep:plantuml-core"]
 # Real GLiNER backend (gline-rs on ONNX Runtime loaded at run time)
 gliner = ["reader", "lemmalog/gliner-load-dynamic", "dep:gline-rs"]
 
@@ -23,6 +26,7 @@ serde_json = "1"
 ureq = { version = "2", optional = true, default-features = false, features = ["tls", "json"] }
 # pinned: bump deliberately with lemmalog's obligations check
 lemmalog = { git = "https://github.com/dhaneshkk/lemmalog", rev = "3b60da8dcdf7087564e68159f6c0e75b542dc27f", default-features = false, optional = true }
+plantuml-core = { version = "0.6", default-features = false, optional = true }
 gline-rs = { git = "https://github.com/dhaneshkk/gline-rs", branch = "main", optional = true, default-features = false, features = ["load-dynamic"] }
 
 # same patch lemmalog carries: crates.io orp 1.0.0 forces ort's build-time download

@@ -4,7 +4,8 @@ use std::process::ExitCode;
 const USAGE: &str = "req2plantuml — requirements -> PlantUML sequence diagrams (participants = dhaneshkk/* repos)
 
 USAGE:
-  req2plantuml convert <requirements.txt> [-o out.puml] [--registry FILE]
+  req2plantuml convert <requirements.txt> [-o out.puml] [--svg out.svg] [--registry FILE]
+  req2plantuml render  <diagram.puml> [-o out.svg]                            SVG via plantuml-rs (in-process, no Java)
   req2plantuml check   <diagram.puml> <requirements.txt> [--registry FILE]   gate an edited/LLM .puml
   req2plantuml eval    <gold.tsv> [--registry FILE]                           MCC of the statement classifier
   req2plantuml serve   [--addr 0.0.0.0:8088] [--registry FILE]                OpenAI-compatible /v1/chat/completions
@@ -35,6 +36,16 @@ fn run(args: Vec<String>) -> Result<(), String> {
         None => Registry::builtin(),
     };
     let cmd = args.get(1).map(String::as_str).unwrap_or("");
+    // a flag this build cannot honour is an error, never silently ignored
+    for (flag_name, feature, on) in [
+        ("--reader", "reader", cfg!(feature = "reader")),
+        ("--svg", "render", cfg!(feature = "render")),
+        ("--endpoint", "llm", cfg!(feature = "llm")),
+    ] {
+        if args.iter().any(|a| a == flag_name) && !on {
+            return Err(format!("{flag_name} needs a build with `--features {feature}`"));
+        }
+    }
     let pos = |i: usize| args.get(i).filter(|a| !a.starts_with("--")).cloned().ok_or(USAGE.to_string());
     let write_out = |s: &str| -> Result<(), String> {
         match flag(&args, "-o") {
@@ -42,6 +53,17 @@ fn run(args: Vec<String>) -> Result<(), String> {
             None => { print!("{s}"); Ok(()) }
         }
     };
+    #[cfg(feature = "render")]
+    let write_svg = |puml: &str| -> Result<(), String> {
+        if let Some(path) = flag(&args, "--svg") {
+            let svg = req2plantuml::render::svg(puml)?;
+            std::fs::write(&path, svg).map_err(|e| format!("{path}: {e}"))?;
+            eprintln!("wrote {path}");
+        }
+        Ok(())
+    };
+    #[cfg(not(feature = "render"))]
+    let write_svg = |_: &str| -> Result<(), String> { Ok(()) };
     match cmd {
         #[cfg(feature = "reader")]
         "convert" if flag(&args, "--reader").is_some() => {
@@ -55,11 +77,13 @@ fn run(args: Vec<String>) -> Result<(), String> {
             if !rep.overrides.is_empty() {
                 eprintln!("{} arrow(s) read by the second reader (marked via=gliner)", rep.overrides.len());
             }
+            write_svg(&p)?;
             write_out(&p)
         }
         "convert" => {
             let src = read(&pos(2)?)?;
             let p = convert(&src, &reg).map_err(|e| format!("REJECTED\n- {}", e.join("\n- ")))?;
+            write_svg(&p)?;
             write_out(&p)
         }
         "check" => {
@@ -67,7 +91,7 @@ fn run(args: Vec<String>) -> Result<(), String> {
             let spec = req2plantuml::parse::parse(&read(&pos(3)?)?, &reg)
                 .map_err(|e| e.iter().map(|x| x.to_string()).collect::<Vec<_>>().join("\n"))?;
             let g = req2plantuml::emit::gate(&puml, &spec);
-            if g.is_empty() { println!("OK: balanced, all {} requirement IDs traced once, closed world", spec.ids.len()); Ok(()) }
+            if g.is_empty() { println!("OK: balanced, all {} requirement IDs traced once, closed world{}", spec.ids.len(), if cfg!(feature = "render") { ", renders" } else { "" }); Ok(()) }
             else { Err(format!("GATE FAILED\n- {}", g.join("\n- "))) }
         }
         #[cfg(feature = "reader")]
@@ -119,6 +143,17 @@ fn run(args: Vec<String>) -> Result<(), String> {
         "constraints" => Err("rebuild with `--features reader`".into()),
         #[cfg(not(feature = "lemmalog"))]
         "lint" | "why" | "watch" => Err("rebuild with `cargo build --release --features lemmalog`".into()),
+        #[cfg(feature = "render")]
+        "render" => {
+            let puml = read(&pos(2)?)?;
+            let svg = req2plantuml::render::svg(&puml)?;
+            match flag(&args, "-o") {
+                Some(o) => std::fs::write(&o, svg).map_err(|e| format!("{o}: {e}")).map(|_| eprintln!("wrote {o}")),
+                None => { print!("{svg}"); Ok(()) }
+            }
+        }
+        #[cfg(not(feature = "render"))]
+        "render" => Err("rebuild with `--features render` (default)".into()),
         "registry" => { print!("{}", grammar_card(&reg)); Ok(()) }
         #[cfg(feature = "llm")]
         "draft" => {

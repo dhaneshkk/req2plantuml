@@ -5,6 +5,7 @@
 //!   1. block balance  — same `run` function that lean/Req2PlantUml.lean proves about
 //!   2. traceability   — every requirement ID appears exactly once as `[ID]`
 //!   3. closed world   — every arrow endpoint is a declared participant
+//!   4. renders        — plantuml-rs renders it in-process (feature `render`, default)
 
 use crate::parse::{Spec, Stmt};
 use crate::registry::Registry;
@@ -162,6 +163,14 @@ pub fn gate(puml: &str, spec: &Spec) -> Vec<String> {
                 }
                 break;
             }
+        }
+    }
+    // 4. the diagram renders (plantuml-rs, in-process); checked last so the
+    //    cheaper structural errors are reported first
+    #[cfg(feature = "render")]
+    if errs.is_empty() {
+        if let Err(e) = crate::render::svg(puml) {
+            errs.push(format!("render: {e}"));
         }
     }
     errs

@@ -9,19 +9,21 @@ jobs:
       - run: cargo test
       - run: cargo test --features reader
       - run: cargo build --release --features reader
-      - name: convert, gate and lint examples
+      - run: cargo test --no-default-features
+      - name: convert, gate (incl. plantuml-rs render), lint
         run: |
           mkdir -p out
           for f in examples/*.req; do
             b=$(basename "$f" .req)
-            ./target/release/req2plantuml convert "$f" -o "out/$b.puml"
+            x=""; [ "$b" = reader_demo ] && x="--reader fixture:examples/reader_fixture.tsv"
+            ./target/release/req2plantuml convert "$f" $x -o "out/$b.puml" --svg "out/$b.svg"
             ./target/release/req2plantuml check "out/$b.puml" "$f"
           done
-          ./target/release/req2plantuml lint --fail-on violation examples/*.req || true
-      - name: PlantUML syntax
-        run: |
-          curl -sSfL -o plantuml.jar https://github.com/plantuml/plantuml/releases/download/v1.2025.4/plantuml-1.2025.4.jar
-          for f in out/*.puml; do java -jar plantuml.jar -syntax < "$f" | head -1 | grep -q SEQUENCE; done
+          ./target/release/req2plantuml lint examples/*.req || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: diagrams
+          path: out/
   lean:
     runs-on: ubuntu-latest
     steps:

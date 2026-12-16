@@ -48,7 +48,7 @@ pub fn handle_chat(body: &Value, reg: &Registry) -> Value {
             "finish_reason": finish
         }],
         "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
-        "req2plantuml": {"accepted": ok, "lint": extra["lint"].clone(), "needs_human": extra["needs_human"].clone(), "proposed_constraints": extra["proposed"].clone()}
+        "req2plantuml": {"accepted": ok, "lint": extra["lint"].clone(), "needs_human": extra["needs_human"].clone(), "proposed_constraints": extra["proposed"].clone(), "svg": extra["svg"].clone()}
     })
 }
 
@@ -84,6 +84,10 @@ fn convert_request(text: &str, reg: &Registry, extra: &mut Value) -> Result<Stri
     let g = crate::emit::gate(&puml, &spec);
     if !g.is_empty() {
         return Err(g);
+    }
+    #[cfg(feature = "render")]
+    if let Ok(svg) = crate::render::svg(&puml) {
+        extra["svg"] = json!(svg);
     }
     #[cfg(feature = "lemmalog")]
     {
@@ -169,6 +173,8 @@ mod tests {
         let ok = handle_chat(&json!({"model":"x","messages":[{"role":"user","content":"R1. Camera streams frame to Detector."}]}), &reg);
         assert_eq!(ok["req2plantuml"]["accepted"], true);
         assert!(ok["choices"][0]["message"]["content"].as_str().unwrap().starts_with("@startuml"));
+        #[cfg(feature = "render")]
+        assert!(ok["req2plantuml"]["svg"].as_str().unwrap().contains("<svg"));
         let bad = handle_chat(&json!({"messages":[{"role":"user","content":"R1. Kafka sends x to Redis."}]}), &reg);
         assert_eq!(bad["req2plantuml"]["accepted"], false);
         #[cfg(feature = "lemmalog")]
