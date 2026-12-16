@@ -137,6 +137,21 @@ fn run(args: Vec<String>) -> Result<(), String> {
 }
 
 fn main() -> ExitCode {
+    // Exit quietly when stdout is closed early (`req2plantuml eval ... | head`)
+    // instead of panicking with "failed printing to stdout: Broken pipe".
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let msg = info
+            .payload()
+            .downcast_ref::<String>()
+            .map(String::as_str)
+            .or_else(|| info.payload().downcast_ref::<&str>().copied())
+            .unwrap_or("");
+        if msg.contains("Broken pipe") {
+            std::process::exit(0);
+        }
+        default_hook(info);
+    }));
     match run(std::env::args().collect()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => { eprintln!("{e}"); ExitCode::FAILURE }
