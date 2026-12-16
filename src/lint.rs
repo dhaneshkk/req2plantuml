@@ -32,17 +32,6 @@ impl Store {
     /// `packs`: rule-pack sources, installed in order.
     pub fn new(reg: &Registry, packs: &[&str]) -> Result<Self, String> {
         let mut engine: Engine<Ann> = Engine::new();
-        // Work-around for lemmalog b237be4: `X \= "c"` never holds while the
-        // symbol "c" is not yet interned (resolve_term returns None). Intern
-        // every quoted constant in the packs first. Upstream fix:
-        // patches/lemmalog-ne-uninterned.patch
-        for p in packs {
-            for (i, part) in p.split('"').enumerate() {
-                if i % 2 == 1 {
-                    engine.sym(part);
-                }
-            }
-        }
         for p in packs {
             engine.install_program(p).map_err(|e| format!("rule pack: {e}"))?;
         }

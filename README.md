@@ -47,5 +47,5 @@ A negated write such as "Bridge never writes to the F&G panel" becomes a **propo
 ## Gate and proofs
 Every output passes three checks: blocks are balanced, every requirement ID appears exactly once, and every arrow connects listed participants. `lean/Req2PlantUml.lean` (kernel only, v4.31.0) contains these theorems: `emit_balanced`, `emit_traced`, `facts_roundtrip`, `linked_or_rejected`, `blocked_never_drawn`, `disputed_not_emitted`, `explicit_kind_kept`, `accepted_from_a_reader`.
 
-## lemmalog changes
-`patches/lemmalog-ne-uninterned.patch`: `X \= "c"` now holds when `"c"` is not yet interned (before, it had no solutions), and lemmalog's Lean toolchain moves to v4.31.0. Until that lands, req2plantuml registers rule-pack constants up front (`lint::Store::new`).
+## lemmalog
+Pinned to lemmalog `3b60da8` (PR #21: `X \= "c"` holds against a not-yet-interned symbol; Lean v4.31.0). Bump the `rev` in `Cargo.toml` deliberately, with lemmalog's obligations check green.

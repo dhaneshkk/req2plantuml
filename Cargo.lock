@@ -778,7 +778,7 @@ dependencies = [
 [[package]]
 name = "lemmalog"
 version = "0.2.0"
-source = "git+https://github.com/dhaneshkk/lemmalog?rev=b237be4fb2803462acb55b2c49149fa023190935#b237be4fb2803462acb55b2c49149fa023190935"
+source = "git+https://github.com/dhaneshkk/lemmalog?rev=3b60da8dcdf7087564e68159f6c0e75b542dc27f#3b60da8dcdf7087564e68159f6c0e75b542dc27f"
 dependencies = [
  "composable",
  "gline-rs",
